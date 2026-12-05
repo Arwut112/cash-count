@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f5f4a">
+<title>คิดเงินกะบ่าย</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root { --ink: #1c2421; --muted: #5d6b66; --line: #d7dfdb; --accent: #1f5f4a; --bg: #f4f6f5; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, "Noto Sans Thai", sans-serif; background: var(--bg); color: var(--ink); font-size: 17px; }
+  main { max-width: 480px; margin: 0 auto; padding: 12px 12px 230px; }
+  h1 { font-size: 24px; margin: 4px 0 12px; }
+  section { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
+  h2 { font-size: 17px; margin: 0 0 6px; color: var(--accent); }
+  h2 small { color: var(--muted); font-weight: normal; font-size: 14px; }
+  .row { display: grid; grid-template-columns: 64px 1fr 110px; gap: 8px; align-items: center; padding: 4px 0; }
+  .row label { font-weight: 600; text-align: right; }
+  .row output { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  input { width: 100%; font-size: 18px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+  input:invalid { border-color: #b3261e; background: #fdecea; }
+  input:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
+  .wide { grid-template-columns: 1fr 150px; }
+  .sub { display: flex; justify-content: space-between; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; font-weight: 600; }
+  #result { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 2px solid var(--accent); padding: 8px 12px 12px; }
+  #result div { max-width: 480px; margin: 0 auto; }
+  #result p { display: flex; justify-content: space-between; margin: 2px 0; font-variant-numeric: tabular-nums; }
+  #result .grand { font-size: 24px; font-weight: 700; color: var(--accent); }
+  .neg { color: #b3261e !important; }
+  button { width: 100%; margin-top: 6px; font-size: 16px; padding: 8px; border-radius: 8px; border: 1px solid #b3261e; background: #fff; color: #b3261e; }
+</style>
+</head>
+<body>
+<main>
+  <h1>คิดเงินกะบ่าย</h1>
+  <section><h2>แหนบ <small>(1 แหนบ = 50 ใบ)</small></h2><div id="bundles"></div>
+    <p class="sub"><span>ยอดแหนบ</span><span id="bundleTotal">0</span></p></section>
+  <section><h2>เศษ <small>(จำนวนใบ/เหรียญ)</small></h2><div id="loose"></div>
+    <p class="sub"><span>ยอดเศษ</span><span id="looseTotal">0</span></p></section>
+  <section><h2>กะเช้า</h2>
+    <div class="row wide"><label for="morningLoose" style="text-align:left">เศษกะเช้า</label><input id="morningLoose" inputmode="numeric" pattern="[0-9,]*"></div>
+    <div class="row wide"><label for="morningTotal" style="text-align:left">ยอดกะเช้า</label><input id="morningTotal" inputmode="numeric" pattern="[0-9,]*"></div>
+  </section>
+</main>
+<div id="result"><div>
+  <p><span>ค่ารวมกะบ่าย</span><span id="gross">0</span></p>
+  <p><span>ยอดกะบ่าย</span><span id="shift">0</span></p>
+  <p class="grand"><span>สรุปยอด</span><span id="grand">0</span></p>
+  <button id="clear" type="button">ล้างทั้งหมด</button>
+</div></div>
+<script type="module">
+import { DENOMS, BUNDLE, count, compute } from './calc.js';
+
+const KEY = 'cashcount.v1';
+const fmt = n => n.toLocaleString('th-TH');
+const $ = id => document.getElementById(id);
+
+for (const [group, per] of [['bundles', BUNDLE], ['loose', 1]]) {
+  $(group).innerHTML = DENOMS.map(d =>
+    `<div class="row"><label for="${group}-${d}">${d}</label>` +
+    `<input id="${group}-${d}" data-group="${group}" data-denom="${d}" data-per="${per}" inputmode="numeric" pattern="[0-9]*">` +
+    `<output id="${group}-${d}-amt">0</output></div>`).join('');
+}
+const inputs = [...document.querySelectorAll('input')];
+
+function update() {
+  const state = { bundles: {}, loose: {}, morningLoose: $('morningLoose').value, morningTotal: $('morningTotal').value };
+  for (const el of inputs) {
+    if (!el.dataset.group) continue;
+    state[el.dataset.group][el.dataset.denom] = el.value;
+    $(el.id + '-amt').textContent = fmt(el.dataset.denom * el.dataset.per * count(el.value));
+  }
+  const r = compute(state);
+  for (const k of ['bundleTotal', 'looseTotal', 'gross', 'shift', 'grand']) {
+    $(k).textContent = fmt(r[k]);
+    $(k).classList.toggle('neg', r[k] < 0);
+  }
+  const saved = Object.fromEntries(inputs.filter(el => el.value !== '').map(el => [el.id, el.value]));
+  localStorage.setItem(KEY, JSON.stringify(saved));
+}
+
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+  for (const el of inputs) if (saved[el.id] != null) el.value = saved[el.id];
+} catch { localStorage.removeItem(KEY); }
+
+document.addEventListener('input', update);
+$('clear').addEventListener('click', () => {
+  if (!confirm('ล้างตัวเลขทั้งหมด?')) return;
+  inputs.forEach(el => (el.value = ''));
+  localStorage.removeItem(KEY);
+  update();
+});
+update();
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
