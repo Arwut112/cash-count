@@ -1,5 +1,5 @@
 // Network-first: online always gets the latest files; offline falls back to the cache.
-const CACHE = 'cashcount-v4';
+const CACHE = 'cashcount-v5';
 const FILES = ['./', 'index.html', 'calc.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
