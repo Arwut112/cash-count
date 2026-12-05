@@ -1,5 +1,5 @@
 // Bump this name on every deploy, or phones keep the old version.
-const CACHE = 'cashcount-v1';
+const CACHE = 'cashcount-v2';
 const FILES = ['./', 'index.html', 'calc.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))));

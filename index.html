@@ -39,8 +39,9 @@
     <p class="sub"><span>ยอดแหนบ</span><span id="bundleTotal">0</span></p></section>
   <section><h2>เศษ <small>(จำนวนใบ/เหรียญ)</small></h2><div id="loose"></div>
     <p class="sub"><span>ยอดเศษ</span><span id="looseTotal">0</span></p></section>
+  <section><h2>เศษกะเช้า <small>(จำนวนใบ/เหรียญ)</small></h2><div id="morningLoose"></div>
+    <p class="sub"><span>ยอดเศษกะเช้า</span><span id="morningLooseTotal">0</span></p></section>
   <section><h2>กะเช้า</h2>
-    <div class="row wide"><label for="morningLoose" style="text-align:left">เศษกะเช้า</label><input id="morningLoose" inputmode="numeric" pattern="[0-9,]*"></div>
     <div class="row wide"><label for="morningTotal" style="text-align:left">ยอดกะเช้า</label><input id="morningTotal" inputmode="numeric" pattern="[0-9,]*"></div>
   </section>
 </main>
@@ -57,7 +58,7 @@ const KEY = 'cashcount.v1';
 const fmt = n => n.toLocaleString('th-TH');
 const $ = id => document.getElementById(id);
 
-for (const [group, per] of [['bundles', BUNDLE], ['loose', 1]]) {
+for (const [group, per] of [['bundles', BUNDLE], ['loose', 1], ['morningLoose', 1]]) {
   $(group).innerHTML = DENOMS.map(d =>
     `<div class="row"><label for="${group}-${d}">${d}</label>` +
     `<input id="${group}-${d}" data-group="${group}" data-denom="${d}" data-per="${per}" inputmode="numeric" pattern="[0-9]*">` +
@@ -66,14 +67,14 @@ for (const [group, per] of [['bundles', BUNDLE], ['loose', 1]]) {
 const inputs = [...document.querySelectorAll('input')];
 
 function update() {
-  const state = { bundles: {}, loose: {}, morningLoose: $('morningLoose').value, morningTotal: $('morningTotal').value };
+  const state = { bundles: {}, loose: {}, morningLoose: {}, morningTotal: $('morningTotal').value };
   for (const el of inputs) {
     if (!el.dataset.group) continue;
     state[el.dataset.group][el.dataset.denom] = el.value;
     $(el.id + '-amt').textContent = fmt(el.dataset.denom * el.dataset.per * count(el.value));
   }
   const r = compute(state);
-  for (const k of ['bundleTotal', 'looseTotal', 'gross', 'shift', 'grand']) {
+  for (const k of ['bundleTotal', 'looseTotal', 'morningLooseTotal', 'gross', 'shift', 'grand']) {
     $(k).textContent = fmt(r[k]);
     $(k).classList.toggle('neg', r[k] < 0);
   }

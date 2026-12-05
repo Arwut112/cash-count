@@ -17,7 +17,8 @@ export function compute({ bundles, loose, morningLoose, morningTotal } = {}) {
   const bundleTotal = sum(bundles, BUNDLE);
   const looseTotal = sum(loose, 1);
   const gross = bundleTotal + looseTotal;
-  const shift = gross - toNum(morningLoose);
+  const morningLooseTotal = sum(morningLoose, 1);
+  const shift = gross - morningLooseTotal;
   const grand = shift + toNum(morningTotal);
-  return { bundleTotal, looseTotal, gross, shift, grand };
+  return { bundleTotal, looseTotal, morningLooseTotal, gross, shift, grand };
 }
