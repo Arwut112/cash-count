@@ -80,6 +80,13 @@
     <p class="hint">ใส่จำนวนใบ / เหรียญเศษของกะเช้า</p>
     <div id="morningLoose"></div>
   </section>
+  <section data-step id="s-shift" hidden>
+    <h1>ยอดรวมก่อนหน้า</h1>
+    <p class="hint">แหนบ + เศษ − เศษกะเช้า</p>
+    <ul class="result">
+      <li class="total"><span>ยอดรวม</span><span class="num" id="shift">0</span></li>
+    </ul>
+  </section>
   <section data-step id="s-morning" class="big" hidden>
     <h1>ยอดกะเช้า</h1>
     <p class="hint">ใส่ยอดที่กะเช้าคิดมาให้ (บาท)</p>
@@ -133,7 +140,7 @@ function update() {
     out.classList.toggle('on', v > 0);
   }
   const r = { ...compute(state), morningTotalShown: toNum(state.morningTotal) };
-  for (const k of ['gross', 'morningLooseTotal', 'morningTotalShown', 'grand']) {
+  for (const k of ['gross', 'morningLooseTotal', 'morningTotalShown', 'grand', 'shift']) {
     $(k).textContent = fmt(r[k]);
     $(k).classList.toggle('neg', r[k] < 0);
   }
