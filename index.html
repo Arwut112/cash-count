@@ -20,22 +20,31 @@
   .num { font-variant-numeric: tabular-nums; }
   main { max-width: 520px; margin: 0 auto; padding: 20px 16px calc(104px + env(safe-area-inset-bottom)); }
 
-  .step-no { color: var(--muted); font-size: 15px; margin: 0 0 2px; }
+  .step-no { color: var(--muted); font-size: 16px; margin: 0 0 2px; }
   h1 { font-size: 30px; line-height: 1.2; margin: 0 0 6px; }
-  .hint { color: var(--muted); font-size: 15px; margin: 0 0 20px; }
+  .hint { color: var(--muted); font-size: 16px; margin: 0 0 20px; }
   section[hidden] { display: none; }
 
-  .row { display: grid; grid-template-columns: 84px 1fr; gap: 12px; align-items: center; margin-bottom: 10px; }
-  .denom { text-align: center; padding: 8px; border-radius: 999px; font-weight: 700; font-size: 17px; background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
+  .row { display: grid; grid-template-columns: 76px 1fr 100px; gap: 10px; align-items: center; margin-bottom: 10px; }
+  .val { text-align: right; font-size: 17px; font-weight: 500; color: #7d8783; overflow-wrap: anywhere; }
+  .val.on { font-size: 21px; font-weight: 700; color: var(--ink); }
+  /* sticks just above the fixed nav (nav = 12+56+12 padding/button + 1 border = 81px) */
+  .sum { position: sticky; bottom: calc(81px + 8px + env(safe-area-inset-bottom)); box-shadow: 0 8px 0 var(--bg), 0 -10px 16px var(--bg); display: flex; justify-content: space-between; align-items: baseline; margin: 16px 0 0; padding: 14px 16px; border-radius: 14px; background: var(--surface); border: 1.5px solid var(--line); font-weight: 600; }
+  /* focused inputs scroll clear of the sticky total + nav */
+  html { scroll-padding-bottom: 170px; }
+  .sum .num { font-size: 30px; font-weight: 800; color: var(--accent); }
+  .denom { text-align: center; padding: 8px; border-radius: 999px; font-weight: 800; font-size: 20px; background: color-mix(in srgb, var(--c) 22%, transparent); color: var(--c); }
   input { width: 100%; min-height: 54px; font: inherit; font-size: 24px; font-weight: 600; text-align: center; color: var(--ink); background: var(--raise); border: 1.5px solid var(--line); border-radius: 12px; padding: 6px 10px; caret-color: var(--accent); font-variant-numeric: tabular-nums; }
-  input::placeholder { color: #6f7a75; font-weight: 400; }
+  input::placeholder { color: #87918c; font-weight: 400; }
+  /* filled boxes stand out from empty ones at a glance */
+  input:not(:placeholder-shown) { font-weight: 700; border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: #1d2a24; }
   input:focus { outline: none; border-color: var(--accent); background: #26302b; }
   input:invalid { border-color: var(--neg); background: #3a2320; }
   .big input { font-size: 34px; min-height: 72px; }
 
   .result { list-style: none; margin: 8px 0 0; padding: 0; }
-  .result li { display: flex; justify-content: space-between; align-items: baseline; padding: 14px 4px; border-bottom: 1px solid var(--line); font-size: 18px; }
-  .result li .num { font-size: 22px; font-weight: 600; }
+  .result li { display: flex; justify-content: space-between; align-items: baseline; padding: 14px 4px; border-bottom: 1px solid var(--line); font-size: 19px; }
+  .result li .num { font-size: 26px; font-weight: 700; }
   .result li.total { border: 0; margin-top: 12px; padding: 18px 16px; border-radius: 14px; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
   .result li.total .num { font-size: 34px; font-weight: 800; }
   .neg { color: var(--neg) !important; }
@@ -94,7 +103,7 @@
 </div></nav>
 
 <script type="module">
-import { DENOMS, BUNDLE, toNum, compute } from './calc.js';
+import { DENOMS, BUNDLE, toNum, count, compute } from './calc.js';
 
 const KEY = 'cashcount.v1', STEP_KEY = 'cashcount.step';
 const COLORS = { 1000: '#c9a27c', 500: '#b892e8', 100: '#ff8a7e', 50: '#7fb6f0', 20: '#76cf95', 10: '#e0c068', 5: '#b9c2be', 2: '#b9c2be', 1: '#b9c2be' };
@@ -104,20 +113,31 @@ const $ = id => document.getElementById(id);
 for (const group of ['bundles', 'loose', 'morningLoose']) {
   $(group).innerHTML = DENOMS.map(d =>
     `<div class="row"><label class="denom num" style="--c:${COLORS[d]}" for="${group}-${d}">${d}</label>` +
-    `<input id="${group}-${d}" data-group="${group}" data-denom="${d}" inputmode="numeric" pattern="[0-9]*" placeholder="0" enterkeyhint="next" autocomplete="off"></div>`).join('');
+    `<input id="${group}-${d}" data-group="${group}" data-denom="${d}" inputmode="numeric" pattern="[0-9]*" placeholder="0" enterkeyhint="next" autocomplete="off">` +
+    `<output class="val num" id="${group}-${d}-val" for="${group}-${d}">0</output></div>`).join('') +
+    `<p class="sum"><span>รวมหน้านี้</span><output class="num" id="${group}-sum">0</output></p>`;
 }
+const SUM_OF = { bundles: 'bundleTotal', loose: 'looseTotal', morningLoose: 'morningLooseTotal' };
 const inputs = [...document.querySelectorAll('input')];
 const steps = [...document.querySelectorAll('[data-step]')];
 let cur = 0;
 
 function update() {
   const state = { bundles: {}, loose: {}, morningLoose: {}, morningTotal: $('morningTotal').value };
-  for (const el of inputs) if (el.dataset.group) state[el.dataset.group][el.dataset.denom] = el.value;
+  for (const el of inputs) if (el.dataset.group) {
+    state[el.dataset.group][el.dataset.denom] = el.value;
+    // per-row baht value: denom × pieces (× 50 for bundles)
+    const v = el.dataset.denom * count(el.value) * (el.dataset.group === 'bundles' ? BUNDLE : 1);
+    const out = $(el.id + '-val');
+    out.textContent = fmt(v);
+    out.classList.toggle('on', v > 0);
+  }
   const r = { ...compute(state), morningTotalShown: toNum(state.morningTotal) };
   for (const k of ['gross', 'morningLooseTotal', 'morningTotalShown', 'grand']) {
     $(k).textContent = fmt(r[k]);
     $(k).classList.toggle('neg', r[k] < 0);
   }
+  for (const g in SUM_OF) $(g + '-sum').textContent = fmt(r[SUM_OF[g]]);
   const saved = Object.fromEntries(inputs.filter(el => el.value !== '').map(el => [el.id, el.value]));
   try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {}
 }
